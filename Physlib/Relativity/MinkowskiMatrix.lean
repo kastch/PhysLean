@@ -43,7 +43,7 @@ This will be used to help define the Lorentz group in later files.
   - A.8. Action of the Minkowski matrix on vectors
 - B. The Minkowski dual
   - B.1. The dual on the identity
-  - B.2. The dual swaps multiplication
+  - B.2. The dual of sums and products
   - B.3. The dual is an involution
   - B.4. The dual commutes with the transpose
   - B.5. The dual preserves the Minkowski matrix
@@ -277,13 +277,21 @@ lemma dual_id : @dual d 1 = 1 := by
 
 /-!
 
-### B.2. The dual swaps multiplication
+### B.2. The dual of sums and products
 
-We show that the dual swaps multiplication, i.e. `dual (Λ * Λ') = dual Λ' * dual Λ`.
+The Minkowski dual distributes over sums and differences but reverses the order of a product.
 
 -/
 
-/-- The Minkowski dual swaps multiplications (acts contravariantly). -/
+/-- The Minkowski dual of a sum is the sum of the duals. -/
+lemma dual_add : dual (Λ + Λ') = dual Λ + dual Λ' := by
+  simp only [dual, transpose_add, mul_add, add_mul]
+
+/-- The Minkowski dual of a difference is the difference of the duals. -/
+lemma dual_sub : dual (Λ - Λ') = dual Λ - dual Λ' := by
+  simp only [dual, transpose_sub, mul_sub, sub_mul]
+
+/-- The Minkowski dual of a product reverses the order of its factors. -/
 @[simp]
 lemma dual_mul : dual (Λ * Λ') = dual Λ' * dual Λ := by
   simp only [dual, transpose_mul, ← mul_assoc]
