@@ -1,18 +1,20 @@
 /-
 Copyright (c) 2026 Tom Ole Diem. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Tom Ole Diem
+Authors: Tom Ole Diem, Nikolai Kashcheev
 -/
 module
 
 public import Mathlib.LinearAlgebra.Projectivization.Basic
 public import Physlib.ProbabilisticTheory.CStarAlgebra.State
+public import Physlib.ProbabilisticTheory.CStarAlgebra.Statistics
 public import Physlib.QuantumMechanics.HilbertSpaces.Basic
+public import Physlib.QuantumMechanics.Operators.Covariance
 
 /-!
 # Vector states
 
-The vector state of a ray of a Hilbert space.
+The vector state of a ray and the fluctuations of observables in that state.
 
 ## i. Overview
 
@@ -26,12 +28,18 @@ through `v`. Different rays give different states.
 - `QuantumMechanics.vectorState` : the vector state of a ray.
 - `QuantumMechanics.extend_vectorState_mk` : the vector state of `v` sends `A` to
   `⟪v, A v⟫ / ‖v‖²`.
+- `QuantumMechanics.vectorState_mk_apply_eq_expectedValue` gives the mean on a unit representative.
+- `QuantumMechanics.centered_vectorState_mk_apply` identifies the fluctuation vector.
+- `QuantumMechanics.extend_vectorState_mk_centered_mul` gives the inner product of fluctuations.
+- `QuantumMechanics.covariance_vectorState_mk` and `QuantumMechanics.variance_vectorState_mk`
+  relate the statistics of the ray state to those of restricted observables.
 - `QuantumMechanics.vectorState_inj` : different rays give different vector states.
 
 ## iii. Table of contents
 
 - A. Vector states
-- B. Projections onto subspaces
+- B. Expectation values and fluctuations
+- C. Projections onto subspaces
 
 ## iv. References
 
@@ -81,7 +89,66 @@ lemma extend_vectorState_mk (v : H) (hv : v ≠ 0) (A : 𝓑(H)) :
   push_cast
   field_simp
 
-/-! ## B. Projections onto subspaces -/
+/-!
+## B. Expectation values and fluctuations
+
+For a unit representative `v`, the normalization by `‖v‖²` drops out. In the ray state `ω`,
+a bounded self-adjoint observable `a` has fluctuation vector `a v - (ω a) • v`.
+Its squared norm gives the variance. The real part of the inner product of two such vectors
+gives the covariance. Restricting each observable to a domain containing `v` preserves both.
+For operators on all of `H`, take both domains `D` and `E` to be `⊤`.
+-/
+
+section Fluctuations
+
+variable (v : H) (hv : v ≠ 0) (hn : ‖v‖ = 1)
+variable (a b : selfAdjoint 𝓑(H))
+variable {D E : Submodule ℂ H} (hD : v ∈ D) (hE : v ∈ E)
+
+local notation "ω" => vectorState (mk ℂ v hv)
+include hn
+
+/-- The ray-state mean agrees with the restricted operator expectation on a unit vector. -/
+lemma vectorState_mk_apply_eq_expectedValue :
+    ω a = LinearPMap.expectedValue (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
+  have h := (ω).extend_apply a
+  rw [extend_vectorState_mk, hn] at h
+  simpa [LinearPMap.expectedValue_eq_re_inner, LinearMap.toPMap_apply] using
+    (congrArg Complex.re h).symm
+
+/-- The centered observable gives the fluctuation vector of its restriction on a unit vector. -/
+lemma centered_vectorState_mk_apply :
+    ((ω).centered a : 𝓑(H)) v = LinearPMap.centered (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
+  rw [State.coe_centered, LinearPMap.centered_eq,
+    vectorState_mk_apply_eq_expectedValue v hv hn a hD]
+  simp [LinearMap.toPMap_apply]
+
+/-- The mean of a centered product is the inner product of the two fluctuation vectors. -/
+lemma extend_vectorState_mk_centered_mul :
+    (ω).extend (((ω).centered a : 𝓑(H)) * (ω).centered b) =
+      ⟪LinearPMap.centered (a.val.toLinearMap.toPMap D) ⟨v, hD⟩,
+        LinearPMap.centered (b.val.toLinearMap.toPMap E) ⟨v, hE⟩⟫_ℂ := by
+  rw [← centered_vectorState_mk_apply v hv hn a hD,
+    ← centered_vectorState_mk_apply v hv hn b hE, extend_vectorState_mk, hn]
+  simp only [Complex.ofReal_one, one_pow, div_one, ContinuousLinearMap.mul_def,
+    ContinuousLinearMap.comp_apply]
+  exact (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp ((ω).centered a).2) v _ |>.symm
+
+/-- The covariance in the ray state equals that of the restricted observables. -/
+lemma covariance_vectorState_mk :
+    (ω).covariance a b = LinearPMap.covariance (a.val.toLinearMap.toPMap D)
+      (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE := by
+  exact congrArg Complex.re (extend_vectorState_mk_centered_mul v hv hn a b hD hE)
+
+/-- The variance in the ray state equals that of the restricted observable. -/
+lemma variance_vectorState_mk :
+    (ω).variance a = LinearPMap.variance (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
+  rw [State.variance_eq_covariance, covariance_vectorState_mk v hv hn a a hD hD,
+    LinearPMap.covariance_self_eq_variance]
+
+end Fluctuations
+
+/-! ## C. Projections onto subspaces -/
 
 /-- A vector state has value one on the projection onto a closed subspace `K` exactly when its
 ray lies in `K`. -/

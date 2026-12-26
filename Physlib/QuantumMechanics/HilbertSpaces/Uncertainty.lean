@@ -12,34 +12,27 @@ public import Physlib.QuantumMechanics.Operators.Uncertainty
 /-!
 # Uncertainty relations in vector states
 
-The agreement of the algebraic and Hilbert-space descriptions of fluctuations.
+The uncertainty matrix and the bounds for restricted observables in a vector state.
 
 ## i. Overview
 
-Bounded self-adjoint observables can act as symmetric partial operators on domains containing
-a unit state vector. Their expectation values, variances and covariances agree with those in the
-vector state of the corresponding ray. This allows the uncertainty bounds to be transferred
-between operator calculations and the C⋆-algebra of observables.
+For bounded self-adjoint observables, the uncertainty matrix of a ray is the Gram matrix
+of the fluctuation vectors of a unit representative. For two observables these fluctuations
+give the Robertson and Robertson–Schrödinger bounds on any domains containing that vector.
 
 ## ii. Key results
 
-- `QuantumMechanics.vectorState_mk_apply_eq_expectedValue` : expectation on a unit representative.
-- `QuantumMechanics.centered_vectorState_mk_apply` : the centered vector of a restricted observable.
-- `QuantumMechanics.extend_vectorState_mk_centered_mul` : the expected centered product as an
-  inner product.
-- `QuantumMechanics.covariance_vectorState_mk` and `QuantumMechanics.variance_vectorState_mk` :
-  equality of the algebraic and operator fluctuations.
-- `QuantumMechanics.gram_centered_vectorState_mk` : the uncertainty matrix as a Gram matrix.
+- `QuantumMechanics.gram_centered_vectorState_mk` identifies the uncertainty matrix.
 - `QuantumMechanics.centeredCommutatorExpectation_vectorState_mk` and
-  `QuantumMechanics.rawCommutatorExpectation_vectorState_mk` : the commutator terms.
+  `QuantumMechanics.rawCommutatorExpectation_vectorState_mk` give the commutator expectations.
 - `QuantumMechanics.robertson_vectorState_mk` and
-  `QuantumMechanics.robertson_schrodinger_vectorState_mk` : the operator uncertainty bounds.
+  `QuantumMechanics.robertson_schrodinger_vectorState_mk` give the two bounds.
 
 ## iii. Table of contents
 
-- A. Expectation values and centered products
-- B. Covariance, variance and the uncertainty matrix
-- C. Commutator expectations and uncertainty bounds
+- A. The uncertainty matrix
+- B. Commutator expectations
+- C. Uncertainty bounds for two observables
 
 ## iv. References
 
@@ -65,57 +58,15 @@ local notation "ω" => vectorState (mk ℂ v hv)
 include hn
 
 /-!
-## A. Expectation values and centered products
+## A. The uncertainty matrix
 
-The ray state divides the vector functional by the squared norm, so a unit representative
-is needed for agreement with the unnormalized operator expectation.
+Each observable can be restricted to its own domain containing the unit vector `v`.
+For fluctuation vectors `δa` and `δb`, the real part of `⟪δa, δb⟫` gives the covariance.
+Its imaginary part gives half the mean of the commutator observable `-i ⁅a, b⁆`.
 -/
 
-/-- The expectation in the vector state equals the expectation of the restricted observable
-on the unit vector. -/
-lemma vectorState_mk_apply_eq_expectedValue :
-    ω a = LinearPMap.expectedValue (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
-  have h := (ω).extend_apply a
-  rw [extend_vectorState_mk, hn] at h
-  simpa [LinearPMap.expectedValue_eq_re_inner, LinearMap.toPMap_apply] using
-    (congrArg Complex.re h).symm
-
-/-- The centered observable applied to a unit vector is the centered vector of the restricted
-operator. -/
-lemma centered_vectorState_mk_apply :
-    ((ω).centered a : 𝓑(H)) v = LinearPMap.centered (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
-  rw [State.coe_centered, LinearPMap.centered_eq,
-    vectorState_mk_apply_eq_expectedValue v hv hn a hD]
-  simp [LinearMap.toPMap_apply]
-
-/-- The vector-state expectation of a product of centered observables is the inner product
-of their centered vectors. -/
-lemma extend_vectorState_mk_centered_mul :
-    (ω).extend (((ω).centered a : 𝓑(H)) * (ω).centered b) =
-      ⟪LinearPMap.centered (a.val.toLinearMap.toPMap D) ⟨v, hD⟩,
-        LinearPMap.centered (b.val.toLinearMap.toPMap E) ⟨v, hE⟩⟫_ℂ := by
-  rw [← centered_vectorState_mk_apply v hv hn a hD,
-    ← centered_vectorState_mk_apply v hv hn b hE, extend_vectorState_mk, hn]
-  simp only [Complex.ofReal_one, one_pow, div_one, ContinuousLinearMap.mul_def,
-    ContinuousLinearMap.comp_apply]
-  exact (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp ((ω).centered a).2) v _ |>.symm
-
-/-! ## B. Covariance, variance and the uncertainty matrix -/
-
-/-- The vector-state covariance equals the covariance of the restricted operators. -/
-lemma covariance_vectorState_mk :
-    (ω).covariance a b = LinearPMap.covariance (a.val.toLinearMap.toPMap D)
-      (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE := by
-  exact congrArg Complex.re (extend_vectorState_mk_centered_mul v hv hn a b hD hE)
-
-/-- The vector-state variance equals the variance of the restricted operator. -/
-lemma variance_vectorState_mk :
-    (ω).variance a = LinearPMap.variance (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ := by
-  rw [State.variance_eq_covariance, covariance_vectorState_mk v hv hn a a hD hD,
-    LinearPMap.covariance_self_eq_variance]
-
-/-- The vector-state uncertainty matrix is the Gram matrix of the centered vectors of
-a family of bounded observables restricted to domains containing the unit vector. -/
+/-- The uncertainty matrix of a family of bounded observables is the Gram matrix of their
+fluctuation vectors on a unit representative of the ray. -/
 lemma gram_centered_vectorState_mk {ι : Type*} (A : ι → selfAdjoint 𝓑(H))
     (S : ι → Submodule ℂ H) (hS : ∀ i, v ∈ S i) :
     Matrix.gram ℂ (fun i ↦ LinearPMap.centered ((A i).val.toLinearMap.toPMap (S i)) ⟨v, hS i⟩) =
@@ -126,15 +77,13 @@ lemma gram_centered_vectorState_mk {ι : Type*} (A : ι → selfAdjoint 𝓑(H))
   exact (extend_vectorState_mk_centered_mul v hv hn (A i) (A j) (hS i) (hS j)).symm
 
 /-!
-## C. Commutator expectations and uncertainty bounds
+## B. Commutator expectations
 
-The centered commutator expectation only requires the state vector to lie in both operator domains.
-The raw commutator expectation also requires each operator's image of the state vector to lie in
-the other operator's domain.
+The centered commutator uses only the two fluctuation vectors. To form the raw commutator
+on `v`, the domain of `a` must also contain `b v` and the domain of `b` must contain `a v`.
 -/
 
-/-- The scalar centered commutator expectation of the restricted operators equals `i` times
-the vector-state expectation of the observable `-i ⁅a, b⁆`. -/
+/-- The centered commutator expectation is `i` times the ray-state mean of `-i ⁅a, b⁆`. -/
 lemma centeredCommutatorExpectation_vectorState_mk :
     LinearPMap.centeredCommutatorExpectation (a.val.toLinearMap.toPMap D)
       (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE =
@@ -144,8 +93,8 @@ lemma centeredCommutatorExpectation_vectorState_mk :
     ← extend_vectorState_mk_centered_mul v hv hn b a hE hD, ← map_sub, ← Ring.lie_def,
     State.extend_lie_eq_mul_commutatorObservable, State.commutatorObservable_centered]
 
-/-- The raw commutator expectation equals `i` times the vector-state expectation of the observable
-`-i ⁅a, b⁆` when both operator products are defined on the state vector. -/
+/-- When both products act on the unit vector, the raw commutator expectation is `i` times
+the ray-state mean of `-i ⁅a, b⁆`. -/
 lemma rawCommutatorExpectation_vectorState_mk
     (hBA : a.val v ∈ E) (hAB : b.val v ∈ D) :
     LinearPMap.rawCommutatorExpectation (a.val.toLinearMap.toPMap D)
@@ -155,26 +104,32 @@ lemma rawCommutatorExpectation_vectorState_mk
   rw [extend_vectorState_mk, hn, Ring.lie_def] at h
   simpa [LinearPMap.rawCommutatorExpectation, LinearMap.toPMap_apply] using h
 
-/-- The Robertson bound in a vector state, expressed using the variances of the restricted
-operators. -/
+/-!
+## C. Uncertainty bounds for two observables
+
+The centered bounds in `QuantumMechanics.Operators.Uncertainty` use the commutator expectation
+`i c`, where `c = ω (-i ⁅a, b⁆)`. Using `(|c| / 2)² = (c / 2)² = c² / 4` and the ray-state
+variances and covariance gives `State.robertson` and `State.robertson_schrodinger` for `ω`.
+-/
+
+/-- The Robertson bound relates the commutator expectation to the two operator variances. -/
 lemma robertson_vectorState_mk :
     (|ω (commutatorObservable a b)| / 2) ^ 2 ≤
       LinearPMap.variance (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ *
-        LinearPMap.variance (b.val.toLinearMap.toPMap E) ⟨v, hE⟩ := by
-  rw [← variance_vectorState_mk v hv hn a hD, ← variance_vectorState_mk v hv hn b hE,
-    div_pow, sq_abs]
-  convert (ω).robertson a b using 1; norm_num
+        LinearPMap.variance (b.val.toLinearMap.toPMap E) ⟨v, hE⟩ :=
+  LinearPMap.state_uncertainty_squared_of_centered_commutator
+    (a.val.toLinearMap.toPMap D) (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE
+    (centeredCommutatorExpectation_vectorState_mk v hv hn a b hD hE)
 
-/-- The Robertson–Schrödinger bound in a vector state, expressed using the covariance and
-variances of the restricted operators. -/
+/-- The Robertson–Schrödinger bound includes the covariance of the restricted observables. -/
 lemma robertson_schrodinger_vectorState_mk :
     (LinearPMap.covariance (a.val.toLinearMap.toPMap D)
       (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE) ^ 2 + (ω (commutatorObservable a b) / 2) ^ 2 ≤
       LinearPMap.variance (a.val.toLinearMap.toPMap D) ⟨v, hD⟩ *
-        LinearPMap.variance (b.val.toLinearMap.toPMap E) ⟨v, hE⟩ := by
-  rw [← covariance_vectorState_mk v hv hn a b hD hE,
-    ← variance_vectorState_mk v hv hn a hD, ← variance_vectorState_mk v hv hn b hE]
-  convert (ω).robertson_schrodinger a b using 1; ring
+        LinearPMap.variance (b.val.toLinearMap.toPMap E) ⟨v, hE⟩ :=
+  LinearPMap.state_uncertainty_squared_with_covariance_of_centered_commutator
+    (a.val.toLinearMap.toPMap D) (b.val.toLinearMap.toPMap E) ⟨v, hD⟩ hE
+    (centeredCommutatorExpectation_vectorState_mk v hv hn a b hD hE)
 
 end
 end QuantumMechanics

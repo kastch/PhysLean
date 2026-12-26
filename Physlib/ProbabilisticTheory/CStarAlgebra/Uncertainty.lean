@@ -23,8 +23,9 @@ relation of the family and gives `|det Ω| ≤ det Σ`. For two observables it i
 Robertson–Schrödinger relation `Cov(a, b)² + |ω ⁅a, b⁆|² / 4 ≤ Var a · Var b`. Dropping the
 covariance leaves the Robertson relation `|ω ⁅a, b⁆|² / 4 ≤ Var a · Var b`.
 
-For bounded observables in vector states, see `Physlib.QuantumMechanics.HilbertSpaces.Uncertainty`
-for the agreement with the symmetric-operator formulation.
+For bounded observables in vector states, see `Physlib.QuantumMechanics.HilbertSpaces.VectorState`
+for the variance and covariance identities and `Physlib.QuantumMechanics.HilbertSpaces.Uncertainty`
+for the corresponding operator bounds.
 
 ## ii. Key results
 
