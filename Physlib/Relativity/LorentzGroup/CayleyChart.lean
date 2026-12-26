@@ -5,6 +5,7 @@ Authors: Nikolai Kashcheev
 -/
 module
 
+public import Physlib.Relativity.LorentzAlgebra.Basic
 public import Physlib.Relativity.LorentzGroup.Basic
 public import Mathlib.Analysis.Analytic.Constructions
 public import Mathlib.Analysis.Calculus.FDeriv.Mul
@@ -18,9 +19,9 @@ Local coordinates at the identity with the usual normalization of boosts and rot
 
 ## i. Overview
 
-Cayley coordinates let us vary a frame through boost and rotation generators while preserving
-the Minkowski product exactly. For a generator `X`, the Lorentz matrix with coordinates
-`t • X` has derivative `X` at `t = 0`.
+Cayley coordinates let us vary a frame along a generator `X` in `lorentzAlgebra d` while
+preserving the Minkowski product exactly. The Lorentz matrix with coordinates `t • X` has
+derivative `X` at `t = 0`.
 
 ## ii. Key results
 
@@ -30,12 +31,11 @@ the Minkowski product exactly. For a generator `X`, the Lorentz matrix with coor
 
 ## iii. Table of contents
 
-- A. Infinitesimal Lorentz transformations
-- B. Cayley coordinates
-  - B.1. The Cayley chart
-  - B.2. Domains and matrix formulas
-  - B.3. Extension to ambient matrices
-- C. The differential at the identity
+- A. Cayley coordinates
+  - A.1. The Cayley chart
+  - A.2. Domains and matrix formulas
+  - A.3. Extension to ambient matrices
+- B. The differential at the identity
 
 ## iv. References
 
@@ -53,41 +53,21 @@ namespace LorentzGroup
 
 local notation "Mat[" d "]" => Matrix (Fin 1 ⊕ Fin d) (Fin 1 ⊕ Fin d) ℝ
 
-/-!
-## A. Infinitesimal Lorentz transformations
-
-For a curve of Lorentz transformations with `Λ(0) = 1`, write `X = Λ'(0)`.
-Differentiating `Λᵀ η Λ = η` gives `Xᵀ η + η X = 0`, or `dual X = -X`.
--/
-
-/-- The infinitesimal generators of Lorentz transformations in `d` spatial dimensions. -/
-abbrev modelSubmodule (d : ℕ) : Submodule ℝ (Mat[d]) :=
-  skewAdjointMatricesSubmodule (minkowskiMatrix (d := d))
-
 variable {d : ℕ}
 
-/-- A matrix is a Lorentz generator exactly when it is skew-adjoint for the Minkowski product. -/
-lemma mem_modelSubmodule_iff (X : Mat[d]) : X ∈ modelSubmodule d ↔ dual X = -X := by
-  rw [modelSubmodule, mem_skewAdjointMatricesSubmodule, Matrix.IsSkewAdjoint, IsAdjointPair,
-    mul_neg]
-  constructor
-  · intro h
-    rw [dual, mul_assoc, h, mul_neg, ← mul_assoc, minkowskiMatrix.sq, one_mul]
-  · intro h
-    have h' := congrArg (fun A : Mat[d] => minkowskiMatrix * A) h
-    simpa only [dual, mul_neg, ← mul_assoc, minkowskiMatrix.sq, one_mul] using h'
-
 /-!
-## B. Cayley coordinates
+## A. Cayley coordinates
 
-### B.1. The Cayley chart
+### A.1. The Cayley chart
 
-For a generator `X`, put `Y = (1/2) • X`. The factors `1 + Y` and `1 - Y` commute and are
-Minkowski duals, so `Λ = (1 + Y) * (1 - Y)⁻¹` preserves the metric when `1 - Y` is invertible.
+For `X` in the Lorentz algebra, put `Y = (1/2) • X`. Since `dual Y = -Y`, the factors
+`1 + Y` and `1 - Y` are Minkowski duals. They commute, so `Λ = (1 + Y) * (1 - Y)⁻¹` preserves
+the metric when `1 - Y` is invertible.
 The inverse `X = 2 • ((Λ - 1) * (Λ + 1)⁻¹)` excludes transformations with eigenvalue `-1`.
 
 For the boost generator `K` along axis `i`, take `K₀ᵢ = Kᵢ₀ = 1` and all other entries zero.
 With `X = -s • K` the chart gives `Λ₀₀ = (1 + s²/4) / (1 - s²/4)` for `s ≠ ±2`.
+For `|s| < 2`, the boost rapidity is `2 artanh(s/2)` and agrees with `s` to first order at zero.
 For `|s| > 2` the transformation reverses time orientation.
 -/
 
@@ -97,13 +77,13 @@ private def forward (X : Mat[d]) : Mat[d] := (1 + X) * (1 - X)⁻¹
 /-- The inverse of the unscaled Cayley transform. -/
 private def backward (L : Mat[d]) : Mat[d] := (L - 1) * (L + 1)⁻¹
 
-/-- A linear projection onto the space of Lorentz generators. -/
-private def modelProjection (d : ℕ) : Mat[d] →L[ℝ] modelSubmodule d :=
-  let h := Submodule.exists_isCompl (modelSubmodule d)
-  ((modelSubmodule d).projectionOnto h.choose h.choose_spec).toContinuousLinearMap
+/-- A linear projection onto the Lorentz algebra. -/
+private def modelProjection (d : ℕ) : Mat[d] →L[ℝ] lorentzAlgebra d :=
+  let h := Submodule.exists_isCompl (lorentzAlgebra d)
+  ((lorentzAlgebra d).projectionOnto h.choose h.choose_spec).toContinuousLinearMap
 
 /-- The projected inverse used for the Cayley chart. -/
-private def localCayleyCoordinates (d : ℕ) (A : Mat[d]) : modelSubmodule d :=
+private def localCayleyCoordinates (d : ℕ) (A : Mat[d]) : lorentzAlgebra d :=
   (2 : ℝ) • modelProjection d (backward A)
 
 private lemma unit_two : IsUnit (1 + 1 : Mat[d]) := by
@@ -115,16 +95,16 @@ private lemma forward_mul (X : Mat[d]) (h : IsUnit (1 - X)) :
   rw [forward, mul_assoc, nonsing_inv_mul _ ((isUnit_iff_isUnit_det _).mp h), mul_one]
 
 /-- The normalized Cayley transform on its domain, with the identity as the value outside. -/
-private def toGroup (X : modelSubmodule d) : LorentzGroup d := by
+private def toGroup (X : lorentzAlgebra d) : LorentzGroup d := by
   classical
   exact if h : IsUnit (1 - (1 / 2 : ℝ) • X.val) then
     ⟨_, forward_mem ((1 / 2 : ℝ) • X) h⟩ else 1
 where
   -- Clearing the denominator gives `C (1 - Y) = 1 + Y`. Taking its dual gives
   -- `(1 + Y) dual C = 1 - Y`, so cancellation proves `dual C * C = 1`.
-  forward_mem (X : modelSubmodule d) (h : IsUnit (1 - X.val)) :
+  forward_mem (X : lorentzAlgebra d) (h : IsUnit (1 - X.val)) :
       forward X.val ∈ LorentzGroup d := by
-    have hx := (mem_modelSubmodule_iff _).mp X.property
+    have hx := (lorentzAlgebra.mem_iff_dual_eq_neg _).mp X.property
     have hp : IsUnit (1 + X.val) := by
       rw [← sub_neg_eq_add, ← hx, ← dual_id, ← dual_sub, isUnit_iff_isUnit_det, det_dual]
       exact (isUnit_iff_isUnit_det _).mp h
@@ -137,7 +117,7 @@ where
         noncomm_ring, mul_nonsing_inv_cancel_right _ _ ((isUnit_iff_isUnit_det _).mp h)]
     rw [LorentzGroup.mem_iff_dual_mul_self, ← hp.mul_right_inj, ← mul_assoc, hd, hc, mul_one]
 
-private lemma toGroup_val (X : modelSubmodule d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
+private lemma toGroup_val (X : lorentzAlgebra d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
     (toGroup X).val = forward ((1 / 2 : ℝ) • X.val) := by
   rw [toGroup, dite_eq_left h]
   rfl
@@ -145,7 +125,7 @@ private lemma toGroup_val (X : modelSubmodule d) (h : IsUnit (1 - (1 / 2 : ℝ) 
 /-- The Cayley chart from generators `X` with invertible `1 - (1/2) • X` to Lorentz
 transformations with no eigenvalue `-1`. -/
 def cayleyOpenPartialHomeomorph (d : ℕ) :
-    OpenPartialHomeomorph (modelSubmodule d) (LorentzGroup d) where
+    OpenPartialHomeomorph (lorentzAlgebra d) (LorentzGroup d) where
   toFun := toGroup
   invFun L := localCayleyCoordinates d L.val
   source := {X | IsUnit (1 - (1 / 2 : ℝ) • X.val)}
@@ -160,7 +140,7 @@ def cayleyOpenPartialHomeomorph (d : ℕ) :
     apply Subtype.ext
     rw [toGroup_val _ (coordinates_source L h), half_coordinates L h, forward_backward _ h]
   open_source := by
-    have hc : Continuous (fun X : modelSubmodule d => 1 - (1 / 2 : ℝ) • X.val) :=
+    have hc : Continuous (fun X : lorentzAlgebra d => 1 - (1 / 2 : ℝ) • X.val) :=
       continuous_const.sub (continuous_subtypeVal.const_smul (1 / 2 : ℝ))
     exact Units.isOpen.preimage hc
   open_target := Units.isOpen.preimage (continuous_subtypeVal.add continuous_const)
@@ -173,14 +153,14 @@ def cayleyOpenPartialHomeomorph (d : ℕ) :
     exact ((analyticAt_coordinates L.val h).continuousAt.comp
       continuous_subtypeVal.continuousAt).continuousWithinAt
 where
-  analytic_forward (X : modelSubmodule d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
-      AnalyticAt ℝ (fun Y : modelSubmodule d => forward ((1 / 2 : ℝ) • Y.val)) X := by
+  analytic_forward (X : lorentzAlgebra d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
+      AnalyticAt ℝ (fun Y : lorentzAlgebra d => forward ((1 / 2 : ℝ) • Y.val)) X := by
     have hi : AnalyticAt ℝ (fun Y : Mat[d] => (1 - Y)⁻¹) ((1 / 2 : ℝ) • X.val) := by
       simp only [nonsing_inv_eq_ringInverse]
       exact (analyticOnNhd_inverse _ h).comp (analyticAt_const.sub analyticAt_id)
     exact ((analyticAt_const.add analyticAt_id).mul hi).comp
-      (f := fun Y : modelSubmodule d => (1 / 2 : ℝ) • Y.val) (x := X)
-      (((1 / 2 : ℝ) • (modelSubmodule d).subtypeL).analyticAt X)
+      (f := fun Y : lorentzAlgebra d => (1 / 2 : ℝ) • Y.val) (x := X)
+      (((1 / 2 : ℝ) • (lorentzAlgebra d).subtypeL).analyticAt X)
 
   analyticAt_coordinates (A : Mat[d]) (h : IsUnit (A + 1)) :
       AnalyticAt ℝ (localCayleyCoordinates d) A := by
@@ -191,7 +171,7 @@ where
     have hb : AnalyticAt ℝ backward A := (analyticAt_id.sub analyticAt_const).mul hi
     exact (analyticAt_const (v := (2 : ℝ))).smul (((modelProjection d).analyticAt _).comp hb)
 
-  toGroup_target (X : modelSubmodule d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
+  toGroup_target (X : lorentzAlgebra d) (h : IsUnit (1 - (1 / 2 : ℝ) • X.val)) :
       IsUnit ((toGroup X).val + 1) := by
     rw [toGroup_val X h]
     exact forward_unit _ h
@@ -225,7 +205,7 @@ where
   -- The dual of the coordinate equation, multiplied on the left by `Λ`,
   -- gives `(Λ + 1) dual Y = 1 - Λ`.
   backward_mem (L : LorentzGroup d) (h : IsUnit (L.val + 1)) :
-      backward L.val ∈ modelSubmodule d := by
+      backward L.val ∈ lorentzAlgebra d := by
     have hd := congrArg dual (backward_mul L.val h)
     rw [dual_mul, dual_add, dual_sub, dual_id] at hd
     have hd' := congrArg (fun A : Mat[d] => L.val * A) hd
@@ -235,7 +215,7 @@ where
       rw [backward, ← mul_assoc, show (L.val + 1) * (L.val - 1) =
         (L.val - 1) * (L.val + 1) by noncomm_ring,
         mul_nonsing_inv_cancel_right _ _ ((isUnit_iff_isUnit_det _).mp h)]
-    rw [mem_modelSubmodule_iff, ← h.mul_right_inj, mul_neg, hc]
+    rw [lorentzAlgebra.mem_iff_dual_eq_neg, ← h.mul_right_inj, mul_neg, hc]
     simpa only [add_comm (1 : Mat[d]) L.val, neg_sub] using hd'
 
   backward_unit (L : Mat[d]) (h : IsUnit (L + 1)) : IsUnit (1 - backward L) := by
@@ -257,11 +237,11 @@ where
     noncomm_ring
 
 /-!
-### B.2. Domains and matrix formulas
+### A.2. Domains and matrix formulas
 -/
 
 /-- A generator lies in the chart domain exactly when the Cayley denominator is invertible. -/
-lemma mem_cayleyOpenPartialHomeomorph_source_iff (X : modelSubmodule d) :
+lemma mem_cayleyOpenPartialHomeomorph_source_iff (X : lorentzAlgebra d) :
     X ∈ (cayleyOpenPartialHomeomorph d).source ↔ IsUnit (1 - (1 / 2 : ℝ) • X.val) := by
   unfold cayleyOpenPartialHomeomorph
   rfl
@@ -273,7 +253,7 @@ lemma mem_cayleyOpenPartialHomeomorph_target_iff (L : LorentzGroup d) :
   rfl
 
 /-- The Lorentz matrix with Cayley coordinate `X` in the chart domain. -/
-lemma coe_cayleyOpenPartialHomeomorph_apply {X : modelSubmodule d}
+lemma coe_cayleyOpenPartialHomeomorph_apply {X : lorentzAlgebra d}
     (h : X ∈ (cayleyOpenPartialHomeomorph d).source) :
     ((cayleyOpenPartialHomeomorph d) X).val =
       (1 + (1 / 2 : ℝ) • X.val) * (1 - (1 / 2 : ℝ) • X.val)⁻¹ :=
@@ -288,7 +268,7 @@ lemma coe_cayleyOpenPartialHomeomorph_symm_apply {L : LorentzGroup d}
 
 /-- Zero belongs to the domain of the Cayley chart. -/
 lemma zero_mem_cayleyOpenPartialHomeomorph_source (d : ℕ) :
-    (0 : modelSubmodule d) ∈ (cayleyOpenPartialHomeomorph d).source := by
+    (0 : lorentzAlgebra d) ∈ (cayleyOpenPartialHomeomorph d).source := by
   rw [mem_cayleyOpenPartialHomeomorph_source_iff, ZeroMemClass.coe_zero, smul_zero, sub_zero]
   exact isUnit_one
 
@@ -307,7 +287,7 @@ lemma cayleyOpenPartialHomeomorph_zero (d : ℕ) : cayleyOpenPartialHomeomorph d
   rfl
 
 /-- The Lorentz matrix depends analytically on the generator within the chart domain. -/
-lemma analyticAt_cayleyOpenPartialHomeomorph {X : modelSubmodule d}
+lemma analyticAt_cayleyOpenPartialHomeomorph {X : lorentzAlgebra d}
     (h : X ∈ (cayleyOpenPartialHomeomorph d).source) :
     AnalyticAt ℝ (fun Y => (cayleyOpenPartialHomeomorph d Y).val) X := by
   have hs := (mem_cayleyOpenPartialHomeomorph_source_iff X).mp h
@@ -316,15 +296,15 @@ lemma analyticAt_cayleyOpenPartialHomeomorph {X : modelSubmodule d}
   exact (coe_cayleyOpenPartialHomeomorph_apply hY).symm
 
 /-!
-### B.3. Extension to ambient matrices
+### A.3. Extension to ambient matrices
 
 Varying matrix entries independently can take us off the Lorentz group. To differentiate
-the inverse in these directions, we extend it by projecting onto the generator space.
+the inverse in these directions, we extend it by projecting onto the Lorentz algebra.
 Different projections can give different values off the group but agree on the chart target.
 -/
 
 /-- An extension of the inverse Cayley coordinates to real matrices. -/
-def cayleyCoordinates (d : ℕ) (A : Mat[d]) : modelSubmodule d :=
+def cayleyCoordinates (d : ℕ) (A : Mat[d]) : lorentzAlgebra d :=
   localCayleyCoordinates d A
 
 /-- Real analyticity of the ambient coordinates wherever `A + 1` is invertible. -/
@@ -344,7 +324,7 @@ lemma cayleyOpenPartialHomeomorph_symm_eq_cayleyCoordinates (L : LorentzGroup d)
   rfl
 
 /-!
-## C. The differential at the identity
+## B. The differential at the identity
 
 The unscaled transform has differential `X ↦ 2 • X` at zero. With the factor `1/2`, the curve
 with coordinates `-s • K` has the same tangent at zero as the boost of rapidity `s`.
@@ -381,13 +361,13 @@ private lemma forward_hasFDerivAt :
 /-- At zero the differential of the Cayley parametrization sends each generator to its matrix. -/
 lemma hasFDerivAt_cayleyOpenPartialHomeomorph_zero (d : ℕ) :
     HasFDerivAt (fun X => (cayleyOpenPartialHomeomorph d X).val)
-      (modelSubmodule d).subtypeL 0 := by
-  let L := (1 / 2 : ℝ) • (modelSubmodule d).subtypeL
+      (lorentzAlgebra d).subtypeL 0 := by
+  let L := (1 / 2 : ℝ) • (lorentzAlgebra d).subtypeL
   have h : HasFDerivAt (forward (d := d)) (2 • ContinuousLinearMap.id ℝ _) (L 0) := by
     rw [map_zero]
     exact forward_hasFDerivAt
-  have hd := h.comp (0 : modelSubmodule d) L.hasFDerivAt
-  have e : (2 • ContinuousLinearMap.id ℝ (Mat[d])).comp L = (modelSubmodule d).subtypeL := by
+  have hd := h.comp (0 : lorentzAlgebra d) L.hasFDerivAt
+  have e : (2 • ContinuousLinearMap.id ℝ (Mat[d])).comp L = (lorentzAlgebra d).subtypeL := by
     apply ContinuousLinearMap.ext
     intro X
     rw [two_smul]
